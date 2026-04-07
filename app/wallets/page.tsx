@@ -36,9 +36,9 @@ const walletIcons: Record<string, React.ElementType> = {
 
 function getWalletIcon(name: string): React.ElementType {
   const lowerName = name.toLowerCase()
-  if (lowerName.includes('cash')) return walletIcons.cash
-  if (lowerName.includes('bank') || lowerName.includes('bca') || lowerName.includes('mandiri')) return walletIcons.bank
-  if (lowerName.includes('card') || lowerName.includes('credit')) return walletIcons.card
+  if (lowerName.includes('cash') || lowerName.includes('tunai')) return walletIcons.cash
+  if (lowerName.includes('bank') || lowerName.includes('bca') || lowerName.includes('mandiri') || lowerName.includes('bri')) return walletIcons.bank
+  if (lowerName.includes('card') || lowerName.includes('credit') || lowerName.includes('kartu')) return walletIcons.card
   return walletIcons.default
 }
 
@@ -98,36 +98,36 @@ export default function WalletsPage() {
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Wallets</h1>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dompet</h1>
           <p className="text-sm text-muted-foreground md:text-base">
-            Manage your wallets and track balances
+            Kelola dompet dan pantau saldo Anda
           </p>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button className="w-full sm:w-auto">
               <Plus className="mr-2 h-4 w-4" />
-              Add Wallet
+              Tambah Dompet
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Create New Wallet</DialogTitle>
+              <DialogTitle>Buat Dompet Baru</DialogTitle>
               <DialogDescription>
-                Add a new wallet to track your money.
+                Tambahkan dompet baru untuk melacak uang Anda.
               </DialogDescription>
             </DialogHeader>
             <FieldGroup className="py-4">
               <Field>
-                <FieldLabel>Wallet Name</FieldLabel>
+                <FieldLabel>Nama Dompet</FieldLabel>
                 <Input
-                  placeholder="e.g., Cash, Bank BCA, Savings"
+                  placeholder="contoh: Tunai, Bank BCA, Tabungan"
                   value={newWalletName}
                   onChange={(e) => setNewWalletName(e.target.value)}
                 />
               </Field>
               <Field>
-                <FieldLabel>Initial Balance (IDR)</FieldLabel>
+                <FieldLabel>Saldo Awal (IDR)</FieldLabel>
                 <Input
                   type="number"
                   placeholder="0"
@@ -138,10 +138,10 @@ export default function WalletsPage() {
             </FieldGroup>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancel
+                Batal
               </Button>
               <Button onClick={handleCreateWallet} disabled={creating || !newWalletName.trim()}>
-                {creating ? 'Creating...' : 'Create Wallet'}
+                {creating ? 'Membuat...' : 'Buat Dompet'}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -151,8 +151,8 @@ export default function WalletsPage() {
       {/* Total Balance Card */}
       <Card className="bg-gradient-to-br from-primary/10 to-primary/5">
         <CardHeader>
-          <CardTitle className="text-lg">Total Balance</CardTitle>
-          <CardDescription>Combined balance across all wallets</CardDescription>
+          <CardTitle className="text-lg">Total Saldo</CardTitle>
+          <CardDescription>Saldo gabungan dari semua dompet</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="text-3xl font-bold md:text-4xl">
@@ -179,13 +179,13 @@ export default function WalletsPage() {
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Wallet className="mb-4 h-12 w-12 text-muted-foreground" />
-            <h3 className="mb-2 text-lg font-semibold">No wallets yet</h3>
+            <h3 className="mb-2 text-lg font-semibold">Belum ada dompet</h3>
             <p className="mb-4 text-center text-sm text-muted-foreground">
-              Create your first wallet to start tracking your finances
+              Buat dompet pertama Anda untuk mulai melacak keuangan
             </p>
             <Button onClick={() => setDialogOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Add Wallet
+              Tambah Dompet
             </Button>
           </CardContent>
         </Card>

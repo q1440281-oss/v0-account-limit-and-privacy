@@ -29,19 +29,19 @@ const baseNavItems = [
     zaiOnly: false,
   },
   {
-    title: 'Wallets',
+    title: 'Dompet',
     href: '/wallets',
     icon: Wallet,
     zaiOnly: false,
   },
   {
-    title: 'Transactions',
+    title: 'Transaksi',
     href: '/transactions',
     icon: ArrowUpDown,
     zaiOnly: false,
   },
   {
-    title: 'Budget',
+    title: 'Anggaran',
     href: '/budget',
     icon: PiggyBank,
     zaiOnly: false,
@@ -116,7 +116,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                 {currentAccount.name}
               </div>
               <div className="text-xs text-sidebar-foreground/70">
-                {isZai ? 'Full Access' : 'Standard'}
+                {isZai ? 'Akses Penuh' : 'Standar'}
               </div>
             </div>
           </div>

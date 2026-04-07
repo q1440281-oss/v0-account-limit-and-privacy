@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { formatCurrency, formatPercentage } from '@/lib/format'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Wallet, TrendingUp, TrendingDown, ArrowUpDown, Bitcoin, PieChart } from 'lucide-react'
+import { MonthSelector, getMonthRange, formatMonthYear } from '@/components/month-selector'
 import {
   AreaChart,
   Area,
@@ -31,29 +32,22 @@ interface TransactionSummary {
   expense: number
 }
 
-// Sample chart data
-const monthlyData = [
-  { month: 'Jan', income: 8500000, expense: 6200000 },
-  { month: 'Feb', income: 9200000, expense: 7100000 },
-  { month: 'Mar', income: 7800000, expense: 5800000 },
-  { month: 'Apr', income: 10500000, expense: 8200000 },
-  { month: 'May', income: 9800000, expense: 7500000 },
-  { month: 'Jun', income: 11200000, expense: 8800000 },
-]
-
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))']
 
 export default function DashboardPage() {
   const { currentAccount } = useAccountStore()
   const [wallets, setWallets] = useState<WalletData[]>([])
   const [summary, setSummary] = useState<TransactionSummary>({ income: 0, expense: 0 })
+  const [monthlyData, setMonthlyData] = useState<{ month: string; income: number; expense: number }[]>([])
   const [loading, setLoading] = useState(true)
+  const [currentMonth, setCurrentMonth] = useState(new Date())
   const isZai = hasZaiFeatures(currentAccount)
 
   useEffect(() => {
     async function fetchData() {
       setLoading(true)
       const supabase = createClient()
+      const { start, end } = getMonthRange(currentMonth)
 
       // Fetch wallets
       const { data: walletData } = await supabase
@@ -65,11 +59,13 @@ export default function DashboardPage() {
         setWallets(walletData)
       }
 
-      // Fetch transaction summary
+      // Fetch transaction summary for selected month
       const { data: transactionData } = await supabase
         .from('transactions')
         .select('type, amount')
         .eq('account_id', currentAccount.id)
+        .gte('transaction_date', start.toISOString())
+        .lte('transaction_date', end.toISOString())
 
       if (transactionData) {
         const incomeTotal = transactionData
@@ -81,11 +77,38 @@ export default function DashboardPage() {
         setSummary({ income: incomeTotal, expense: expenseTotal })
       }
 
+      // Fetch last 6 months data for chart
+      const chartData: { month: string; income: number; expense: number }[] = []
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+      
+      for (let i = 5; i >= 0; i--) {
+        const chartMonth = new Date(currentMonth)
+        chartMonth.setMonth(chartMonth.getMonth() - i)
+        const { start: chartStart, end: chartEnd } = getMonthRange(chartMonth)
+
+        const { data: chartTxData } = await supabase
+          .from('transactions')
+          .select('type, amount')
+          .eq('account_id', currentAccount.id)
+          .gte('transaction_date', chartStart.toISOString())
+          .lte('transaction_date', chartEnd.toISOString())
+
+        const monthIncome = chartTxData?.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0) || 0
+        const monthExpense = chartTxData?.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0) || 0
+
+        chartData.push({
+          month: monthNames[chartMonth.getMonth()],
+          income: monthIncome,
+          expense: monthExpense,
+        })
+      }
+
+      setMonthlyData(chartData)
       setLoading(false)
     }
 
     fetchData()
-  }, [currentAccount.id])
+  }, [currentAccount.id, currentMonth])
 
   const totalBalance = wallets.reduce((sum, w) => sum + Number(w.balance), 0)
   const netFlow = summary.income - summary.expense
@@ -98,12 +121,15 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dashboard</h1>
-        <p className="text-sm text-muted-foreground md:text-base">
-          Welcome back, {currentAccount.name}! Here&apos;s your financial overview.
-        </p>
+      {/* Page Header with Month Selector */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dashboard</h1>
+          <p className="text-sm text-muted-foreground md:text-base">
+            Selamat datang, {currentAccount.name}! Ringkasan keuangan {formatMonthYear(currentMonth)}.
+          </p>
+        </div>
+        <MonthSelector currentMonth={currentMonth} onMonthChange={setCurrentMonth} />
       </div>
 
       {/* Stats Grid */}
@@ -111,7 +137,7 @@ export default function DashboardPage() {
         {/* Total Balance */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Balance</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Saldo</CardTitle>
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -119,7 +145,7 @@ export default function DashboardPage() {
               {loading ? '...' : formatCurrency(totalBalance)}
             </div>
             <p className="text-xs text-muted-foreground">
-              Across {wallets.length} wallet{wallets.length !== 1 ? 's' : ''}
+              Dari {wallets.length} dompet
             </p>
           </CardContent>
         </Card>
@@ -127,35 +153,35 @@ export default function DashboardPage() {
         {/* Income */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Income</CardTitle>
+            <CardTitle className="text-sm font-medium">Pemasukan</CardTitle>
             <TrendingUp className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-xl font-bold text-green-600 md:text-2xl">
               {loading ? '...' : formatCurrency(summary.income)}
             </div>
-            <p className="text-xs text-muted-foreground">This period</p>
+            <p className="text-xs text-muted-foreground">{formatMonthYear(currentMonth)}</p>
           </CardContent>
         </Card>
 
         {/* Expenses */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Expenses</CardTitle>
+            <CardTitle className="text-sm font-medium">Pengeluaran</CardTitle>
             <TrendingDown className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-xl font-bold text-red-600 md:text-2xl">
               {loading ? '...' : formatCurrency(summary.expense)}
             </div>
-            <p className="text-xs text-muted-foreground">This period</p>
+            <p className="text-xs text-muted-foreground">{formatMonthYear(currentMonth)}</p>
           </CardContent>
         </Card>
 
         {/* Net Flow */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net Flow</CardTitle>
+            <CardTitle className="text-sm font-medium">Sisa</CardTitle>
             <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -163,7 +189,7 @@ export default function DashboardPage() {
               {loading ? '...' : formatCurrency(netFlow)}
             </div>
             <p className="text-xs text-muted-foreground">
-              {formatPercentage(flowPercentage)} of income
+              {formatPercentage(flowPercentage)} dari pemasukan
             </p>
           </CardContent>
         </Card>
@@ -179,18 +205,18 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               <div className="text-xl font-bold md:text-2xl">0.00000000 BTC</div>
-              <p className="text-xs text-muted-foreground">Start investing in Bitcoin</p>
+              <p className="text-xs text-muted-foreground">Mulai investasi Bitcoin</p>
             </CardContent>
           </Card>
 
           <Card className="border-chart-2/30 bg-chart-2/5">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Portfolio Value</CardTitle>
+              <CardTitle className="text-sm font-medium">Nilai Portfolio</CardTitle>
               <PieChart className="h-4 w-4 text-chart-2" />
             </CardHeader>
             <CardContent>
               <div className="text-xl font-bold md:text-2xl">{formatCurrency(0)}</div>
-              <p className="text-xs text-muted-foreground">Diversify your investments</p>
+              <p className="text-xs text-muted-foreground">Diversifikasi investasi Anda</p>
             </CardContent>
           </Card>
         </div>
@@ -201,8 +227,8 @@ export default function DashboardPage() {
         {/* Income vs Expense Chart */}
         <Card className="lg:col-span-4">
           <CardHeader>
-            <CardTitle>Income vs Expenses</CardTitle>
-            <CardDescription>Monthly comparison for the last 6 months</CardDescription>
+            <CardTitle>Pemasukan vs Pengeluaran</CardTitle>
+            <CardDescription>Perbandingan 6 bulan terakhir</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[250px] md:h-[300px]">
@@ -235,7 +261,7 @@ export default function DashboardPage() {
                     stroke="hsl(var(--chart-2))"
                     fillOpacity={1}
                     fill="url(#colorIncome)"
-                    name="Income"
+                    name="Pemasukan"
                   />
                   <Area
                     type="monotone"
@@ -243,7 +269,7 @@ export default function DashboardPage() {
                     stroke="hsl(var(--chart-5))"
                     fillOpacity={1}
                     fill="url(#colorExpense)"
-                    name="Expenses"
+                    name="Pengeluaran"
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -254,8 +280,8 @@ export default function DashboardPage() {
         {/* Wallet Distribution */}
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Wallet Distribution</CardTitle>
-            <CardDescription>Balance across your wallets</CardDescription>
+            <CardTitle>Distribusi Dompet</CardTitle>
+            <CardDescription>Saldo per dompet</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-[200px] md:h-[250px]">
@@ -287,7 +313,7 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               ) : (
                 <div className="flex h-full items-center justify-center text-muted-foreground">
-                  No wallet data
+                  Belum ada dompet
                 </div>
               )}
             </div>

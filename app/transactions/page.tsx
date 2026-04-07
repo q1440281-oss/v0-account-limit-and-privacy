@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Plus, TrendingUp, TrendingDown, ArrowUpDown } from 'lucide-react'
 import { FieldGroup, Field, FieldLabel } from '@/components/ui/field'
+import { MonthSelector, getMonthRange, formatMonthYear } from '@/components/month-selector'
 import { cn } from '@/lib/utils'
 
 interface Transaction {
@@ -53,6 +54,7 @@ export default function TransactionsPage() {
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [currentMonth, setCurrentMonth] = useState(new Date())
   
   // Form state
   const [txType, setTxType] = useState<'income' | 'expense'>('expense')
@@ -64,14 +66,16 @@ export default function TransactionsPage() {
   const fetchData = async () => {
     setLoading(true)
     const supabase = createClient()
+    const { start, end } = getMonthRange(currentMonth)
 
     const [txResult, walletResult] = await Promise.all([
       supabase
         .from('transactions')
         .select('*')
         .eq('account_id', currentAccount.id)
-        .order('transaction_date', { ascending: false })
-        .limit(50),
+        .gte('transaction_date', start.toISOString())
+        .lte('transaction_date', end.toISOString())
+        .order('transaction_date', { ascending: false }),
       supabase
         .from('wallets')
         .select('id, name')
@@ -90,7 +94,7 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     fetchData()
-  }, [currentAccount.id])
+  }, [currentAccount.id, currentMonth])
 
   const resetForm = () => {
     setTxType('expense')
@@ -155,146 +159,155 @@ export default function TransactionsPage() {
   return (
     <div className="space-y-4 md:space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Transactions</h1>
-          <p className="text-sm text-muted-foreground md:text-base">
-            Track your income and expenses
-          </p>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Transaksi</h1>
+            <p className="text-sm text-muted-foreground md:text-base">
+              Catat pemasukan dan pengeluaran Anda
+            </p>
+          </div>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="w-full sm:w-auto" disabled={wallets.length === 0}>
+                <Plus className="mr-2 h-4 w-4" />
+                Tambah Transaksi
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Transaksi Baru</DialogTitle>
+                <DialogDescription>Catat pemasukan atau pengeluaran baru</DialogDescription>
+              </DialogHeader>
+              <FieldGroup className="py-4">
+                <Field>
+                  <FieldLabel>Tipe</FieldLabel>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant={txType === 'income' ? 'default' : 'outline'}
+                      onClick={() => {
+                        setTxType('income')
+                        setTxCategory('')
+                      }}
+                      className={cn(txType === 'income' && 'bg-green-600 hover:bg-green-700')}
+                    >
+                      <TrendingUp className="mr-2 h-4 w-4" />
+                      Pemasukan
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={txType === 'expense' ? 'default' : 'outline'}
+                      onClick={() => {
+                        setTxType('expense')
+                        setTxCategory('')
+                      }}
+                      className={cn(txType === 'expense' && 'bg-red-600 hover:bg-red-700')}
+                    >
+                      <TrendingDown className="mr-2 h-4 w-4" />
+                      Pengeluaran
+                    </Button>
+                  </div>
+                </Field>
+                <Field>
+                  <FieldLabel>Dompet</FieldLabel>
+                  <Select value={txWallet} onValueChange={setTxWallet}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih dompet" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {wallets.map((wallet) => (
+                        <SelectItem key={wallet.id} value={wallet.id}>
+                          {wallet.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel>Kategori</FieldLabel>
+                  <Select value={txCategory} onValueChange={setTxCategory}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih kategori" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel>Jumlah (IDR)</FieldLabel>
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    value={txAmount}
+                    onChange={(e) => setTxAmount(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>Catatan (Opsional)</FieldLabel>
+                  <Textarea
+                    placeholder="Tambahkan catatan..."
+                    value={txNote}
+                    onChange={(e) => setTxNote(e.target.value)}
+                    rows={2}
+                  />
+                </Field>
+              </FieldGroup>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDialogOpen(false)}>
+                  Batal
+                </Button>
+                <Button
+                  onClick={handleCreateTransaction}
+                  disabled={creating || !txWallet || !txCategory || !txAmount}
+                >
+                  {creating ? 'Menyimpan...' : 'Simpan'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto" disabled={wallets.length === 0}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Transaction
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>New Transaction</DialogTitle>
-              <DialogDescription>Record a new income or expense</DialogDescription>
-            </DialogHeader>
-            <FieldGroup className="py-4">
-              <Field>
-                <FieldLabel>Type</FieldLabel>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant={txType === 'income' ? 'default' : 'outline'}
-                    onClick={() => {
-                      setTxType('income')
-                      setTxCategory('')
-                    }}
-                    className={cn(txType === 'income' && 'bg-green-600 hover:bg-green-700')}
-                  >
-                    <TrendingUp className="mr-2 h-4 w-4" />
-                    Income
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={txType === 'expense' ? 'default' : 'outline'}
-                    onClick={() => {
-                      setTxType('expense')
-                      setTxCategory('')
-                    }}
-                    className={cn(txType === 'expense' && 'bg-red-600 hover:bg-red-700')}
-                  >
-                    <TrendingDown className="mr-2 h-4 w-4" />
-                    Expense
-                  </Button>
-                </div>
-              </Field>
-              <Field>
-                <FieldLabel>Wallet</FieldLabel>
-                <Select value={txWallet} onValueChange={setTxWallet}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select wallet" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {wallets.map((wallet) => (
-                      <SelectItem key={wallet.id} value={wallet.id}>
-                        {wallet.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel>Category</FieldLabel>
-                <Select value={txCategory} onValueChange={setTxCategory}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel>Amount (IDR)</FieldLabel>
-                <Input
-                  type="number"
-                  placeholder="0"
-                  value={txAmount}
-                  onChange={(e) => setTxAmount(e.target.value)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>Note (Optional)</FieldLabel>
-                <Textarea
-                  placeholder="Add a note..."
-                  value={txNote}
-                  onChange={(e) => setTxNote(e.target.value)}
-                  rows={2}
-                />
-              </Field>
-            </FieldGroup>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={handleCreateTransaction}
-                disabled={creating || !txWallet || !txCategory || !txAmount}
-              >
-                {creating ? 'Saving...' : 'Save Transaction'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        
+        {/* Month Selector */}
+        <div className="flex justify-start">
+          <MonthSelector currentMonth={currentMonth} onMonthChange={setCurrentMonth} />
+        </div>
       </div>
 
       {/* Summary Cards */}
       <div className="grid gap-3 sm:grid-cols-3 md:gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Pemasukan</CardTitle>
             <TrendingUp className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-xl font-bold text-green-600 md:text-2xl">
               {formatCurrency(incomeTotal)}
             </div>
+            <p className="text-xs text-muted-foreground">{formatMonthYear(currentMonth)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Pengeluaran</CardTitle>
             <TrendingDown className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-xl font-bold text-red-600 md:text-2xl">
               {formatCurrency(expenseTotal)}
             </div>
+            <p className="text-xs text-muted-foreground">{formatMonthYear(currentMonth)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net Flow</CardTitle>
+            <CardTitle className="text-sm font-medium">Sisa</CardTitle>
             <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -306,6 +319,7 @@ export default function TransactionsPage() {
             >
               {formatCurrency(incomeTotal - expenseTotal)}
             </div>
+            <p className="text-xs text-muted-foreground">{formatMonthYear(currentMonth)}</p>
           </CardContent>
         </Card>
       </div>
@@ -313,8 +327,8 @@ export default function TransactionsPage() {
       {/* Transactions List */}
       <Card>
         <CardHeader>
-          <CardTitle>Recent Transactions</CardTitle>
-          <CardDescription>Your latest income and expenses</CardDescription>
+          <CardTitle>Daftar Transaksi</CardTitle>
+          <CardDescription>Transaksi bulan {formatMonthYear(currentMonth)}</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -335,11 +349,11 @@ export default function TransactionsPage() {
           ) : transactions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <ArrowUpDown className="mb-4 h-12 w-12 text-muted-foreground" />
-              <h3 className="mb-2 text-lg font-semibold">No transactions yet</h3>
+              <h3 className="mb-2 text-lg font-semibold">Belum ada transaksi</h3>
               <p className="mb-4 text-sm text-muted-foreground">
                 {wallets.length === 0
-                  ? 'Create a wallet first to start tracking transactions'
-                  : 'Start adding your income and expenses'}
+                  ? 'Buat dompet terlebih dahulu untuk mulai mencatat transaksi'
+                  : `Belum ada transaksi di bulan ${formatMonthYear(currentMonth)}`}
               </p>
             </div>
           ) : (
