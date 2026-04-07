@@ -11,6 +11,7 @@ import {
   PiggyBank,
   Bitcoin,
   PieChart,
+  Settings,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -56,6 +57,12 @@ const baseNavItems = [
     href: '/portfolio',
     icon: PieChart,
     zaiOnly: true,
+  },
+  {
+    title: 'Pengaturan',
+    href: '/settings',
+    icon: Settings,
+    zaiOnly: false,
   },
 ]
 
